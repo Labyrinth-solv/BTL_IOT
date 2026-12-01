@@ -291,6 +291,7 @@ export const DashboardPage: React.FC = () => {
               const doorOpen = wsData?.door_open ?? device.door_open;
               const aht20Ok = !ahtEnabled || (sensorHealth?.aht20 ? sensorHealth.aht20.ok : true);
               const mq135Ok = !mqEnabled || (sensorHealth?.mq135 ? sensorHealth.mq135.ok : true);
+              const hasGasData = isOnline && mqEnabled && mq135Ok && gas !== null;
 
               const lastTelemetryTime = latestDbLog?.recorded_at || device.last_seen_at;
               const formattedLastSeen = lastTelemetryTime
@@ -347,7 +348,7 @@ export const DashboardPage: React.FC = () => {
               const customSensors = customConfigs.filter((c) => c.type !== 'RELAY_OUTPUT');
               const customRelays = customConfigs.filter((c) => c.type === 'RELAY_OUTPUT');
 
-              const metricCount = (ahtEnabled ? 3 : 0) + (mqEnabled ? 1 : 0) + customSensors.length;
+              const metricCount = (ahtEnabled ? 3 : 0) + 1 + customSensors.length;
               const metricsGridClass =
                 metricCount <= 1 ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2';
 
@@ -408,7 +409,7 @@ export const DashboardPage: React.FC = () => {
                         <div className={`grid ${metricsGridClass} gap-3 pt-3 text-left`}>
                           {[
                             ...(periph.aht20_enabled ? ['Nhiệt độ', 'Độ ẩm không khí', 'Độ ẩm hạt (EMC)'] : []),
-                            ...(periph.mq135_enabled ? ['Khí Gas (MQ-135)'] : []),
+                            'Khí Gas (MQ-135)',
                             ...customSensors.map(sensor => sensor.name),
                           ].map((label, index) => (
                             <div key={`${label}-${index}`} className="rounded-xl border border-slate-200 bg-white/60 p-3.5">
@@ -604,7 +605,6 @@ export const DashboardPage: React.FC = () => {
                           </>
                         )}
 
-                        {mqEnabled && (
                           <div
                             className={`p-3.5 rounded-2xl border transition-all ${
                               !mq135Ok
@@ -621,6 +621,7 @@ export const DashboardPage: React.FC = () => {
                                 <Flame className="w-3.5 h-3.5 text-purple-600" />
                                 Khí Gas
                               </span>
+                              {!mqEnabled && <span className="text-[10px] text-slate-400">Chưa bật</span>}
                               {!mq135Ok && (
                                 <span className="text-[10px] font-bold text-rose-600">Lỗi</span>
                               )}
@@ -634,8 +635,8 @@ export const DashboardPage: React.FC = () => {
                                   : 'text-slate-900'
                               }`}
                             >
-                              {mq135Ok && gas !== null ? `${gas}` : '--'}
-                              {mq135Ok && gas !== null && (
+                              {hasGasData ? `${gas}` : '--'}
+                              {hasGasData && (
                                 <span className="text-xs font-medium text-slate-500 ml-1">ppm</span>
                               )}
                             </div>
@@ -645,7 +646,6 @@ export const DashboardPage: React.FC = () => {
                               </div>
                             )}
                           </div>
-                        )}
 
                         {customSensors.map((cs) => {
                           const live = customRuntimeList.find((r) => r.id === cs.id);

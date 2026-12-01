@@ -15,7 +15,7 @@ export interface PeripheralItem {
   auto?: { checked: boolean; disabled: boolean; onChange: () => void };
   mode?: string;
   autoAction?: () => void;
-  onRemove: () => void;
+  onRemove?: () => void;
 }
 
 interface Props {
@@ -98,7 +98,7 @@ export const PeripheralPanel: React.FC<Props> = ({ sensors, actuators, isAdmin, 
                           {item.note && <p className={`text-[11px] mt-1.5 break-words ${item.tone === 'danger' ? 'text-rose-700' : item.tone === 'warning' ? 'text-amber-800' : 'text-slate-500'}`}>{item.note}</p>}
                         </div>
                       </div>
-                      {(item.action || item.auto || item.mode || (managing && isAdmin)) && (
+                      {(item.action || item.auto || item.mode || (managing && isAdmin && item.onRemove)) && (
                         <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-200/70">
                           {item.auto ? (
                             <label className="inline-flex items-center gap-2 text-xs text-slate-600">
@@ -111,7 +111,7 @@ export const PeripheralPanel: React.FC<Props> = ({ sensors, actuators, isAdmin, 
                             {item.autoAction && <button type="button" disabled={busy || !isOnline} onClick={item.autoAction} className="text-[11px] font-semibold text-emerald-700 disabled:opacity-40">Bật tự động</button>}
                             {item.action && <button type="button" aria-label={`${item.action.label} ${item.name}`} disabled={busy || !isOnline || item.action.disabled} onClick={item.action.onClick}
                               className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 transition disabled:opacity-40 disabled:cursor-not-allowed">{busy ? 'Đang chờ…' : item.action.label}</button>}
-                            {managing && isAdmin && <button type="button" aria-label={`Gỡ ${item.name}`} disabled={busy || !isOnline} onClick={item.onRemove}
+                            {managing && isAdmin && item.onRemove && <button type="button" aria-label={`Gỡ ${item.name}`} disabled={busy || !isOnline} onClick={item.onRemove}
                               className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-40"><Trash2 className="w-3.5 h-3.5" />Gỡ</button>}
                           </div>
                         </div>

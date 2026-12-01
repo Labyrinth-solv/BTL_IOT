@@ -510,7 +510,8 @@ export const DeviceDetailPage: React.FC = () => {
   const rhs = validAhtLogs.map((t) => t.humidity_air);
   const emcs = validAhtLogs.map((t) => t.estimated_emc);
 
-  const validGasLogs = visibleHistory.filter((t) => typeof t.gas_ppm === 'number' && t.gas_ppm > 0);
+  const validGasLogs = peripherals.mq135_enabled
+    ? visibleHistory.filter((t) => typeof t.gas_ppm === 'number' && t.gas_ppm > 0) : [];
   const gases = validGasLogs.map((t) => t.gas_ppm);
 
   const avgTemp = temps.length ? (temps.reduce((a, b) => a + b, 0) / temps.length).toFixed(1) : '--';
@@ -558,7 +559,7 @@ export const DeviceDetailPage: React.FC = () => {
   const liveTemp = isOnline ? wsData ? wsData.temperature : latestLog?.temperature ?? null : null;
   const liveRH = isOnline ? wsData ? wsData.humidity_air : latestLog?.humidity_air ?? null : null;
   const liveEMC = isOnline ? wsData ? wsData.estimated_emc : latestLog?.estimated_emc ?? null : null;
-  const liveGas = isOnline ? wsData ? wsData.gas_ppm : latestLog?.gas_ppm ?? null : null;
+  const liveGas = isOnline && mqEnabled ? wsData ? wsData.gas_ppm : latestLog?.gas_ppm ?? null : null;
 
   // Use confirmed device thresholds, so unsaved form edits never change live alert colors.
   const cfg = device.config_json || {};
@@ -572,14 +573,14 @@ export const DeviceDetailPage: React.FC = () => {
     { id: 'emc', sensor: 'aht20', label: 'Độ ẩm hạt (EMC)', icon: Wind, iconClass: 'text-emerald-600', enabled: ahtEnabled,
       value: liveEMC, unit: '%MC', healthy: aht20Ok, warn: cfg.emc_warn_threshold ?? 14, critical: cfg.emc_crit_threshold ?? 14.8,
       summary: `TB: ${avgEMC}%` },
-    { id: 'gas', sensor: 'mq135', label: 'Khí Gas (MQ-135)', icon: Flame, iconClass: 'text-purple-600', enabled: mqEnabled,
+    { id: 'gas', sensor: 'mq135', label: 'Khí Gas (MQ-135)', icon: Flame, iconClass: 'text-purple-600', enabled: true,
       value: liveGas, unit: 'ppm', healthy: mq135Ok, warn: cfg.gas_warn_threshold ?? 600, critical: cfg.gas_crit_threshold ?? 700,
       summary: `TB: ${avgGas} ppm (${minGas}–${maxGas} ppm)` },
   ].filter(metric => metric.enabled).map(metric => ({
     ...metric, status: getMetricStatus(metric.value, metric.warn, metric.critical, metric.healthy, isOnline),
   }));
 
-  const attachedPeripherals = PERIPHERAL_CATALOG.filter((p) => peripherals[p.enabledKey] !== false);
+  const attachedPeripherals = PERIPHERAL_CATALOG.filter((p) => p.id === 'mq135' || peripherals[p.enabledKey] !== false);
   const removedPeripherals = PERIPHERAL_CATALOG.filter((p) => peripherals[p.enabledKey] === false);
   const availableI2cPairsForModal = getAvailableI2cPairs(peripherals, customPeripherals);
   const availableGpiosForModal = getAvailableGpios(cpType, peripherals, customPeripherals);
@@ -589,6 +590,10 @@ export const DeviceDetailPage: React.FC = () => {
       id: `builtin-${item.id}`, name: item.shortName, pin: getPeripheralPinLabel(item.id, peripherals),
       icon: item.id === 'aht20' ? Thermometer : item.id === 'mq135' ? Flame : item.id === 'door' ? ToggleRight : item.id === 'fan' ? Fan : Volume2,
       status: 'Ngoại tuyến', tone: 'neutral', onRemove: () => handleRemovePeripheral(item),
+    };
+    if (item.id === 'mq135' && !mqEnabled) return { ...base,
+      status: 'Chưa bật', onRemove: undefined,
+      note: 'Thêm lại MQ-135 trong “Thêm ngoại vi” để nhận dữ liệu từ cảm biến.',
     };
     if (item.id === 'aht20' || item.id === 'mq135') {
       const metrics = metricCards.filter(metric => metric.sensor === item.id);
@@ -653,7 +658,7 @@ export const DeviceDetailPage: React.FC = () => {
     'Nhiệt độ (°C)': item.temperature,
     'Độ ẩm (%RH)': item.humidity_air,
     'Ẩm hạt (%MC)': item.estimated_emc,
-    'Khí Gas (ppm)': item.gas_ppm,
+    'Khí Gas (ppm)': mqEnabled ? item.gas_ppm : null,
   }));
 
   const formatCommandType = (type: string, payload?: any) => {
@@ -706,13 +711,10 @@ export const DeviceDetailPage: React.FC = () => {
       </div>
 
       {/* Thông số hiện tại & Thống kê */}
-      {(ahtEnabled || mqEnabled) && (
         <div
           className={`grid grid-cols-1 gap-4 ${
-            ahtEnabled && mqEnabled
+            ahtEnabled
               ? 'sm:grid-cols-2 lg:grid-cols-4'
-              : ahtEnabled
-              ? 'sm:grid-cols-3'
               : 'sm:grid-cols-1'
           }`}
         >
@@ -728,7 +730,7 @@ export const DeviceDetailPage: React.FC = () => {
                     <span>{metric.label}</span>
                   </span>
                   <span className={`text-[10px] px-2 py-0.5 rounded-full border font-semibold ${style.badge}`}>
-                    {isOnline ? style.label : 'Ngoại tuyến'}
+                    {!isOnline ? 'Ngoại tuyến' : metric.id === 'gas' && !mqEnabled ? 'Chưa bật' : style.label}
                   </span>
                 </div>
                 <div className={`text-2xl font-bold mt-2 ${style.text}`}>
@@ -742,7 +744,6 @@ export const DeviceDetailPage: React.FC = () => {
             );
           })}
         </div>
-      )}
 
       <PeripheralPanel key={device.id} sensors={sensorItems} actuators={actuatorItems} isAdmin={isAdmin}
         isOnline={isOnline} busy={isConfiguring || isControlling} onAdd={openCreateCustomModal} />
@@ -772,7 +773,6 @@ export const DeviceDetailPage: React.FC = () => {
                 tick={{ fontSize: 11 }}
                 domain={['dataMin - 5', 'dataMax + 5']}
               />
-              {mqEnabled && (
                 <YAxis
                   yAxisId="gas"
                   orientation="right"
@@ -780,7 +780,6 @@ export const DeviceDetailPage: React.FC = () => {
                   tick={{ fontSize: 11 }}
                   domain={[0, 'dataMax + 100']}
                 />
-              )}
               <Tooltip
                 contentStyle={{
                   backgroundColor: '#ffffff',
@@ -822,7 +821,6 @@ export const DeviceDetailPage: React.FC = () => {
                   />
                 </>
               )}
-              {mqEnabled && (
                 <Line
                   yAxisId="gas"
                   type="monotone"
@@ -832,7 +830,6 @@ export const DeviceDetailPage: React.FC = () => {
                   dot={false}
                   isAnimationActive={false}
                 />
-              )}
             </LineChart>
           </ResponsiveContainer>
           ) : (
@@ -932,7 +929,6 @@ export const DeviceDetailPage: React.FC = () => {
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:border-rose-500"
                 />
               </div>
-              {mqEnabled && (
                 <>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">Gas cảnh báo (ppm)</label>
@@ -955,7 +951,6 @@ export const DeviceDetailPage: React.FC = () => {
                     />
                   </div>
                 </>
-              )}
             </div>
 
             <button

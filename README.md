@@ -128,7 +128,7 @@ Xem thêm kịch bản thuyết trình & xử lý lỗi chi tiết tại [HUONG_
 
 ### Đồng bộ Web và ESP32 (firmware 1.1.3)
 
-- MQ-135 được giữ trong mã nguồn nhưng mặc định tắt; khi cấu hình node đang tắt MQ-135, Web tiếp tục ẩn cảm biến này và ESP32 không dùng gas để điều khiển tự động.
+- Web luôn hiển thị MQ-135 trong tổng quan, chi tiết và danh sách ngoại vi. Nếu MQ-135 đang tắt trong cấu hình node, Web hiển thị “Chưa bật” và `--`; thêm lại cảm biến tại **Chi tiết thiết bị → Thêm ngoại vi** để đồng bộ với ESP32 qua ACK. Cấu hình đọc cảm biến và điều khiển tự động trên mạch vẫn theo cấu hình đã xác nhận.
 - Khi node kết nối lại, backend gửi cấu hình đã lưu xuống ESP32 để đồng bộ với NVS. Chờ ACK trước khi thay đổi cấu hình hoặc điều khiển tiếp.
 - Web chỉ báo áp dụng thành công sau ACK đúng mã lệnh và đúng thiết bị. Lệnh thất bại/timeout không ghi đè cấu hình đã xác nhận trong database.
 - ESP32 tự điều khiển quạt ở chế độ AUTO, kể cả khi mất mạng. Backend tính cảnh báo và không phát thêm lệnh AUTO bật/tắt đối nghịch với mạch.
